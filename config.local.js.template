@@ -1,0 +1,6 @@
+   window.azureConfig = {
+       apiKey: '您的Azure OpenAI API密钥',
+       endpoint: 'https://您的资源名称.openai.azure.com/',
+       apiVersion: '2024-02-01',
+       deployment: '您的GPT-4o部署名称'
+   };
