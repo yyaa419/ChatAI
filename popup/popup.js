@@ -471,17 +471,36 @@ ${chatText}
 
     parseIntentAnalysis(response) {
         try {
-            // 尝试解析JSON响应
-            const cleanResponse = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+            // 移除Markdown代码块标记
+            let cleanResponse = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+            // 提取第一个有效JSON对象（防止后面有多余内容）
+            const firstBrace = cleanResponse.indexOf('{');
+            if (firstBrace !== -1) {
+                let braceCount = 0;
+                let end = -1;
+                for (let i = firstBrace; i < cleanResponse.length; i++) {
+                    if (cleanResponse[i] === '{') braceCount++;
+                    if (cleanResponse[i] === '}') braceCount--;
+                    if (braceCount === 0) {
+                        end = i + 1;
+                        break;
+                    }
+                }
+                if (end !== -1) {
+                    cleanResponse = cleanResponse.slice(firstBrace, end);
+                }
+            }
+
             const parsed = JSON.parse(cleanResponse);
-            
+
             if (parsed.intents && Array.isArray(parsed.intents)) {
                 return parsed.intents;
             }
         } catch (error) {
             console.error('Failed to parse intent analysis:', error);
         }
-        
+
         // 解析失败时返回默认意图
         return this.getDefaultIntents();
     }
