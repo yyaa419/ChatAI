@@ -32,6 +32,44 @@ class TeamsChatReader {
                 console.log('Sending debug info:', debugInfo);
                 sendResponse({ success: true, debugInfo: debugInfo });
                 return true;
+            } else if (request.action === 'autoClickAndScan') {
+                // 新增：自动点击并扫描功能
+                this.autoClickAndScan(request.options)
+                    .then(data => {
+                        console.log('Auto-click and scan successful:', data);
+                        sendResponse({ success: true, data: data });
+                    })
+                    .catch(error => {
+                        console.error('Auto-click and scan error:', error);
+                        sendResponse({ 
+                            success: false, 
+                            error: error.message,
+                            stack: error.stack,
+                            debugInfo: this.getDebugInfo()
+                        });
+                    });
+                return true;
+            } else if (request.action === 'scrollToLoadMore') {
+                // 新增：滚动加载更多消息
+                this.scrollToLoadMoreMessages(request.options)
+                    .then(result => {
+                        sendResponse({ success: true, result: result });
+                    })
+                    .catch(error => {
+                        console.error('Scroll to load more error:', error);
+                        sendResponse({ success: false, error: error.message });
+                    });
+                return true;
+            } else if (request.action === 'findQuotedMessage') {
+                // 新增：查找引用消息
+                try {
+                    const result = this.findQuotedMessageInChat();
+                    sendResponse({ success: true, data: result });
+                } catch (error) {
+                    console.error('Find quoted message error:', error);
+                    sendResponse({ success: false, error: error.message });
+                }
+                return true;
             }
         });
 
@@ -46,6 +84,8 @@ class TeamsChatReader {
         try {
             // 等待页面加载完成
             console.log('⏳ 等待聊天区域加载...');
+
+
             await this.waitForChatArea();
             
             // 获取当前用户信息
@@ -85,17 +125,23 @@ class TeamsChatReader {
             const userMessageCount = messages.filter(msg => msg.isCurrentUser).length;
             console.log(`📊 其中主用户消息: ${userMessageCount} 条`);
             
+            // 提取所有参与者信息
+            console.log('👥 分析参与者信息...');
+            const participants = this.extractParticipants(messages, currentUser);
+            console.log(`👥 识别到 ${participants.length} 位参与者:`, participants.map(p => p.name));
+            
             const result = {
                 chatTitle: chatTitle,
                 currentUser: currentUser,
                 messages: messages,
+                participants: participants,
                 extractedAt: new Date().toISOString(),
                 url: window.location.href,
                 debugInfo: this.getDebugInfo()
             };
             
             console.log('✅ 聊天记录扫描完成!');
-            console.log(`✅ 总消息数: ${messages.length}, 主用户消息: ${userMessageCount}`);
+            console.log(`✅ 总消息数: ${messages.length}, 主用户消息: ${userMessageCount}, 参与者: ${participants.length}位`);
             return result;
 
         } catch (error) {
@@ -161,21 +207,115 @@ class TeamsChatReader {
     }
 
     getCurrentUser() {
-        console.log('Detecting current user...');
-
-        // 方法2：从消息容器中检测右对齐的消息（当前用户的消息通常在右侧）
-        const userFromMessages = this.detectCurrentUserFromMessages();
-        if (userFromMessages) {
-            return userFromMessages;
+        console.log('🎯 通过头像检测当前用户...');
+        
+        // 专门从头像元素获取用户信息，优先检查最准确的选择器
+        const avatarSelectors = [
+            '[data-tid="me-control-avatar"]',           // Teams用户控制头像 - 最优先
+            '[data-tid="topbar-avatar"]',               // 顶栏头像
+            '[data-tid="app-bar-user-button"]',         // 应用栏用户按钮
+            '[data-tid="user-button"]',                 // 用户按钮
+            '.fui-Avatar[aria-label]',                  // Fluent UI头像（带aria-label）
+            '.ui-avatar[title]',                        // UI头像（带title）
+            'button[aria-label*="profile"]',            // 包含profile的按钮
+            'button[title*="profile"]',                 // 包含profile标题的按钮
+            'img[alt*="profile"]',                      // 头像图片
+            '[class*="avatar"][aria-label]',            // 任何包含avatar类名且有aria-label的元素
+            '[class*="Avatar"][aria-label]',            // 任何包含Avatar类名且有aria-label的元素
+            '[role="button"][aria-label*="头像"]',       // 中文头像按钮
+            '[role="button"][title*="头像"]'            // 中文头像标题按钮
+        ];
+        
+        // 直接使用头像选择器（移除"Profile of"通用搜索以提高效率）
+        for (const selector of avatarSelectors) {
+            console.log(`🔍 尝试选择器: ${selector}`);
+            const element = document.querySelector(selector);
+            
+            if (element) {
+                console.log(`✅ 找到头像元素:`, element);
+                console.log(`� 元素详情: class="${element.className}", id="${element.id}"`);
+                
+                // 尝试从aria-label获取用户名
+                const ariaLabel = element.getAttribute('aria-label');
+                if (ariaLabel) {
+                    console.log(`📝 aria-label: "${ariaLabel}"`);
+                    const name = this.extractNameFromAvatarLabel(ariaLabel);
+                    if (name) {
+                        console.log(`🎯 从aria-label中提取到用户名: "${name}"`);
+                        return {
+                            name: name,
+                            source: selector,
+                            method: 'avatar-aria-label',
+                            rawLabel: ariaLabel
+                        };
+                    }
+                }
+                
+                // 尝试从title属性获取用户名
+                const title = element.getAttribute('title');
+                if (title) {
+                    console.log(`📝 title: "${title}"`);
+                    const name = this.extractNameFromAvatarLabel(title);
+                    if (name) {
+                        console.log(`🎯 从title中提取到用户名: "${name}"`);
+                        return {
+                            name: name,
+                            source: selector,
+                            method: 'avatar-title',
+                            rawLabel: title
+                        };
+                    }
+                }
+                
+                // 尝试从alt属性获取用户名（针对img标签）
+                const alt = element.getAttribute('alt');
+                if (alt) {
+                    console.log(`📝 alt: "${alt}"`);
+                    const name = this.extractNameFromAvatarLabel(alt);
+                    if (name) {
+                        console.log(`🎯 从alt中提取到用户名: "${name}"`);
+                        return {
+                            name: name,
+                            source: selector,
+                            method: 'avatar-alt',
+                            rawLabel: alt
+                        };
+                    }
+                }
+                
+                // 尝试从元素的textContent获取
+                const textContent = element.textContent?.trim();
+                if (textContent && textContent.length > 1 && textContent.length < 50) {
+                    // 过滤掉一些明显不是名字的文本
+                    if (!textContent.toLowerCase().includes('menu') && 
+                        !textContent.toLowerCase().includes('button') &&
+                        !textContent.toLowerCase().includes('菜单') &&
+                        !textContent.toLowerCase().includes('按钮')) {
+                        console.log(`🎯 从textContent中提取到用户名: "${textContent}"`);
+                        return {
+                            name: textContent,
+                            source: selector,
+                            method: 'avatar-text',
+                            rawLabel: textContent
+                        };
+                    }
+                }
+                
+                // 如果找到元素但无法提取名字，记录调试信息
+                console.log(`⚠️ 找到头像元素但无法提取用户名:`, {
+                    selector,
+                    ariaLabel,
+                    title,
+                    alt,
+                    textContent,
+                    innerHTML: element.innerHTML.substring(0, 200)
+                });
+            } else {
+                console.log(`❌ 未找到选择器: ${selector}`);
+            }
         }
 
-        // 方法3：从页面元信息获取
-        const metaUser = this.getCurrentUserFromMeta();
-        if (metaUser) {
-            return metaUser;
-        }
-
-        console.log('Could not detect current user');
+        console.log('⚠️ 未能通过头像检测到用户信息，使用默认值');
         return {
             name: '当前用户',
             source: 'fallback',
@@ -183,143 +323,217 @@ class TeamsChatReader {
         };
     }
 
-    detectCurrentUserFromMessages() {
-        console.log('🔍 正在通过消息对齐方式检测主用户...');
+    // 从头像相关的标签文本中提取用户名的辅助方法
+    extractNameFromAvatarLabel(labelText) {
+        if (!labelText || typeof labelText !== 'string') {
+            return null;
+        }
         
-        // 查找可能是当前用户消息的元素（通常右对齐或有特殊class）
-        const userMessageSelectors = [
-            '.fui-ChatMyMessage',
-            '[data-is-mine="true"]',
-            '.ui-chat__message--mine',
-            '.message--own',
-            '.chat-message-mine',
-            '[class*="MyMessage"]',
-            '[class*="own-message"]'
+        console.log(`🔍 解析头像标签: "${labelText}"`);
+        
+        // 清理文本
+        let text = labelText.trim();
+        
+        // 常见的头像标签格式匹配规则
+        const patterns = [
+            // "Profile picture of 张三" 或 "头像 张三"
+            /(?:profile picture of|头像|avatar of|picture of)\s+(.+?)(?:\.|$)/i,
+            
+            // "张三 (在线)" 或 "张三（可用）" 等带状态的格式
+            /^(.+?)\s*[（(].*[）)]$/,
+            
+            // "张三, 状态" 等逗号分隔的格式
+            /^(.+?),\s*.+$/,
+            
+            // "profile: 张三" 或 "用户: 张三"
+            /(?:profile|用户|user)[:：]\s*(.+)/i,
+            
+            // "张三 profile" 等后缀格式
+            /^(.+?)\s+(?:profile|头像|avatar)$/i,
+            
+            // 最后尝试：如果没有特殊格式，且不包含明显的非名字关键词，直接使用
+            // 但要排除一些明显的UI文本
+            /^([^<>\[\]{}|\\\/\n\r\t]+)$/
         ];
-
-        for (const selector of userMessageSelectors) {
-            const userMessages = document.querySelectorAll(selector);
-            if (userMessages.length > 0) {
-                console.log(`✅ 通过选择器 "${selector}" 找到 ${userMessages.length} 条用户消息`);
-                // 从第一个用户消息中提取发送者名字
-                for (const message of userMessages) {
-                    const sender = this.extractSender(message);
-                    if (sender && sender !== '未知发送者' && sender.length > 1) {
-                        console.log(`🎯 检测到主用户:`, sender);
-                        return {
-                            name: sender,
-                            source: selector,
-                            method: 'message-class'
-                        };
+        
+        for (let i = 0; i < patterns.length; i++) {
+            const pattern = patterns[i];
+            const match = text.match(pattern);
+            
+            if (match) {
+                let name = match[1] ? match[1].trim() : text.trim();
+                
+                // 最后一个模式需要额外验证
+                if (i === patterns.length - 1) {
+                    // 排除明显的UI文本和无意义字符串
+                    const invalidTexts = [
+                        'menu', 'button', 'click', 'open', 'close', 'settings',
+                        '菜单', '按钮', '设置', '打开', '关闭', '点击',
+                        'profile', 'avatar', 'picture', 'image', 'photo',
+                        'status', 'online', 'offline', 'available', 'busy',
+                        '在线', '离线', '可用', '忙碌', '状态',
+                        'undefined', 'null', 'error', '错误'
+                    ];
+                    
+                    const lowerName = name.toLowerCase();
+                    if (invalidTexts.some(invalid => lowerName.includes(invalid))) {
+                        console.log(`❌ 过滤掉无效文本: "${name}"`);
+                        continue;
+                    }
+                    
+                    // 检查长度合理性
+                    if (name.length < 1 || name.length > 30) {
+                        console.log(`❌ 名字长度不合理: "${name}" (长度: ${name.length})`);
+                        continue;
                     }
                 }
+                
+                console.log(`✅ 模式 ${i + 1} 匹配成功: "${name}"`);
+                return name;
             }
         }
-
-        // 重点检查CSS样式中的flex-end对齐消息（主要检测方法）
-        const allMessages = document.querySelectorAll('[class*="message"], [id*="message"], [data-tid*="message"], div[data-mid]');
-        console.log(`🔍 分析 ${allMessages.length} 条消息的样式特征（重点检测flex-end）...`);
         
-        const flexEndMessages = [];
-        const rightAlignedMessages = [];
-        
-        for (const message of allMessages) {
-            const computedStyle = window.getComputedStyle(message);
-            const parentStyle = message.parentElement ? window.getComputedStyle(message.parentElement) : null;
-            const parentParentStyle = message.parentElement?.parentElement ? window.getComputedStyle(message.parentElement.parentElement) : null;
-            
-            // 重点检测flex-end特征（Teams主用户消息的关键特征）
-            const hasFlexEnd = 
-                computedStyle.alignSelf === 'flex-end' ||
-                computedStyle.justifyContent === 'flex-end' ||
-                (parentStyle && parentStyle.justifyContent === 'flex-end') ||
-                (parentStyle && parentStyle.alignSelf === 'flex-end') ||
-                (parentParentStyle && parentParentStyle.justifyContent === 'flex-end') ||
-                (parentParentStyle && parentParentStyle.alignSelf === 'flex-end');
-            
-            // 其他右对齐特征
-            const isRightAligned = 
-                computedStyle.textAlign === 'right' ||
-                computedStyle.flexDirection === 'row-reverse' ||
-                (computedStyle.marginLeft && parseInt(computedStyle.marginLeft) > 50) ||
-                (computedStyle.float === 'right');
-            
-            if (hasFlexEnd) {
-                const sender = this.extractSender(message);
-                if (sender && sender !== '未知发送者' && sender.length > 1) {
-                    console.log(`🎯 找到flex-end消息，发送者: ${sender}`);
-                    flexEndMessages.push({
-                        sender: sender,
-                        element: message,
-                        styleInfo: {
-                            alignSelf: computedStyle.alignSelf,
-                            justifyContent: computedStyle.justifyContent,
-                            parentJustifyContent: parentStyle?.justifyContent,
-                            parentAlignSelf: parentStyle?.alignSelf
-                        }
-                    });
-                }
-            } else if (isRightAligned) {
-                const sender = this.extractSender(message);
-                if (sender && sender !== '未知发送者' && sender.length > 1) {
-                    rightAlignedMessages.push({
-                        sender: sender,
-                        element: message
-                    });
-                }
-            }
-        }
-
-        // 优先使用flex-end检测结果
-        if (flexEndMessages.length > 0) {
-            console.log(`✅ 通过flex-end样式找到 ${flexEndMessages.length} 条主用户消息`);
-            
-            // 找出最常见的发送者（应该是主用户）
-            const senderCounts = {};
-            flexEndMessages.forEach(msg => {
-                senderCounts[msg.sender] = (senderCounts[msg.sender] || 0) + 1;
-            });
-            
-            const mostFrequentSender = Object.keys(senderCounts).reduce((a, b) => 
-                senderCounts[a] > senderCounts[b] ? a : b
-            );
-            
-            console.log(`🎉 通过flex-end样式检测到主用户: ${mostFrequentSender} (出现${senderCounts[mostFrequentSender]}次)`);
-            console.log(`📊 样式统计:`, flexEndMessages[0].styleInfo);
-            
-            return {
-                name: mostFrequentSender,
-                source: 'flex-end-detection',
-                method: 'css-flex-end',
-                confidence: senderCounts[mostFrequentSender],
-                totalFlexEndMessages: flexEndMessages.length,
-                styleDetails: flexEndMessages[0].styleInfo
-            };
-        }
-
-        // 备用：使用其他右对齐特征
-        if (rightAlignedMessages.length > 0) {
-            const senderCounts = {};
-            rightAlignedMessages.forEach(msg => {
-                senderCounts[msg.sender] = (senderCounts[msg.sender] || 0) + 1;
-            });
-            
-            const mostFrequentSender = Object.keys(senderCounts).reduce((a, b) => 
-                senderCounts[a] > senderCounts[b] ? a : b
-            );
-            
-            console.log(`⚠️ 通过其他右对齐样式检测到主用户: ${mostFrequentSender}`);
-            return {
-                name: mostFrequentSender,
-                source: 'other-alignment',
-                method: 'css-alignment',
-                confidence: senderCounts[mostFrequentSender]
-            };
-        }
-
-        console.log('❌ 未能通过样式检测到主用户');
+        console.log(`❌ 所有模式都不匹配: "${labelText}"`);
         return null;
     }
+
+    // detectCurrentUserFromMessages() {
+    //     console.log('🔍 正在通过消息对齐方式检测主用户...');
+        
+    //     // 查找可能是当前用户消息的元素（通常右对齐或有特殊class）
+    //     const userMessageSelectors = [
+    //         '.fui-ChatMyMessage',
+    //         '[data-is-mine="true"]',
+    //         '.ui-chat__message--mine',
+    //         '.message--own',
+    //         '.chat-message-mine',
+    //         '[class*="MyMessage"]',
+    //         '[class*="own-message"]'
+    //     ];
+
+    //     for (const selector of userMessageSelectors) {
+    //         const userMessages = document.querySelectorAll(selector);
+    //         if (userMessages.length > 0) {
+    //             console.log(`✅ 通过选择器 "${selector}" 找到 ${userMessages.length} 条用户消息`);
+    //             // 从第一个用户消息中提取发送者名字
+    //             for (const message of userMessages) {
+    //                 const sender = this.extractSender(message);
+    //                 if (sender && sender !== '未知发送者' && sender.length > 1) {
+    //                     console.log(`🎯 检测到主用户:`, sender);
+    //                     return {
+    //                         name: sender,
+    //                         source: selector,
+    //                         method: 'message-class'
+    //                     };
+    //                 }
+    //             }
+    //         }
+    //     }
+
+    //     // 重点检查CSS样式中的flex-end对齐消息（主要检测方法）
+    //     const allMessages = document.querySelectorAll('[class*="message"], [id*="message"], [data-tid*="message"], div[data-mid]');
+    //     console.log(`🔍 分析 ${allMessages.length} 条消息的样式特征（重点检测flex-end）...`);
+        
+    //     const flexEndMessages = [];
+    //     const rightAlignedMessages = [];
+        
+    //     for (const message of allMessages) {
+    //         const computedStyle = window.getComputedStyle(message);
+    //         const parentStyle = message.parentElement ? window.getComputedStyle(message.parentElement) : null;
+    //         const parentParentStyle = message.parentElement?.parentElement ? window.getComputedStyle(message.parentElement.parentElement) : null;
+            
+    //         // 重点检测flex-end特征（Teams主用户消息的关键特征）
+    //         const hasFlexEnd = 
+    //             computedStyle.alignSelf === 'flex-end' ||
+    //             computedStyle.justifyContent === 'flex-end' ||
+    //             (parentStyle && parentStyle.justifyContent === 'flex-end') ||
+    //             (parentStyle && parentStyle.alignSelf === 'flex-end') ||
+    //             (parentParentStyle && parentParentStyle.justifyContent === 'flex-end') ||
+    //             (parentParentStyle && parentParentStyle.alignSelf === 'flex-end');
+            
+    //         // 其他右对齐特征
+    //         const isRightAligned = 
+    //             computedStyle.textAlign === 'right' ||
+    //             computedStyle.flexDirection === 'row-reverse' ||
+    //             (computedStyle.marginLeft && parseInt(computedStyle.marginLeft) > 50) ||
+    //             (computedStyle.float === 'right');
+            
+    //         if (hasFlexEnd) {
+    //             const sender = this.extractSender(message);
+    //             if (sender && sender !== '未知发送者' && sender.length > 1) {
+    //                 console.log(`🎯 找到flex-end消息，发送者: ${sender}`);
+    //                 flexEndMessages.push({
+    //                     sender: sender,
+    //                     element: message,
+    //                     styleInfo: {
+    //                         alignSelf: computedStyle.alignSelf,
+    //                         justifyContent: computedStyle.justifyContent,
+    //                         parentJustifyContent: parentStyle?.justifyContent,
+    //                         parentAlignSelf: parentStyle?.alignSelf
+    //                     }
+    //                 });
+    //             }
+    //         } else if (isRightAligned) {
+    //             const sender = this.extractSender(message);
+    //             if (sender && sender !== '未知发送者' && sender.length > 1) {
+    //                 rightAlignedMessages.push({
+    //                     sender: sender,
+    //                     element: message
+    //                 });
+    //             }
+    //         }
+    //     }
+
+    //     // 优先使用flex-end检测结果
+    //     if (flexEndMessages.length > 0) {
+    //         console.log(`✅ 通过flex-end样式找到 ${flexEndMessages.length} 条主用户消息`);
+            
+    //         // 找出最常见的发送者（应该是主用户）
+    //         const senderCounts = {};
+    //         flexEndMessages.forEach(msg => {
+    //             senderCounts[msg.sender] = (senderCounts[msg.sender] || 0) + 1;
+    //         });
+            
+    //         const mostFrequentSender = Object.keys(senderCounts).reduce((a, b) => 
+    //             senderCounts[a] > senderCounts[b] ? a : b
+    //         );
+            
+    //         console.log(`🎉 通过flex-end样式检测到主用户: ${mostFrequentSender} (出现${senderCounts[mostFrequentSender]}次)`);
+    //         console.log(`📊 样式统计:`, flexEndMessages[0].styleInfo);
+            
+    //         return {
+    //             name: mostFrequentSender,
+    //             source: 'flex-end-detection',
+    //             method: 'css-flex-end',
+    //             confidence: senderCounts[mostFrequentSender],
+    //             totalFlexEndMessages: flexEndMessages.length,
+    //             styleDetails: flexEndMessages[0].styleInfo
+    //         };
+    //     }
+
+    //     // 备用：使用其他右对齐特征
+    //     if (rightAlignedMessages.length > 0) {
+    //         const senderCounts = {};
+    //         rightAlignedMessages.forEach(msg => {
+    //             senderCounts[msg.sender] = (senderCounts[msg.sender] || 0) + 1;
+    //         });
+            
+    //         const mostFrequentSender = Object.keys(senderCounts).reduce((a, b) => 
+    //             senderCounts[a] > senderCounts[b] ? a : b
+    //         );
+            
+    //         console.log(`⚠️ 通过其他右对齐样式检测到主用户: ${mostFrequentSender}`);
+    //         return {
+    //             name: mostFrequentSender,
+    //             source: 'other-alignment',
+    //             method: 'css-alignment',
+    //             confidence: senderCounts[mostFrequentSender]
+    //         };
+    //     }
+
+    //     console.log('❌ 未能通过样式检测到主用户');
+    //     return null;
+    // }
 
     getCurrentUserFromMeta() {
         // 尝试从页面的meta标签或全局变量中获取用户信息
@@ -390,42 +604,102 @@ class TeamsChatReader {
     extractMessages(currentUser = null) {
         const messages = [];
         
-        // Teams聊天消息的可能选择器
+        // Teams聊天消息的可能选择器（更新和扩展版本）
         const messageSelectors = [
+            // 最新的Teams选择器
             '[data-tid="chat-pane-message"]',
+            '[data-tid="message-pane-content"]',
+            '[data-tid="chat-message-item"]',
+            
+            // Fluent UI组件选择器
+            '.fui-ChatMessage',
+            '.fui-ChatMyMessage',
+            '.fui-ChatOthersMessage',
+            '.fui-unstable-ChatItem',
+            
+            // 经典UI选择器
             '.ui-chat__item',
-            '.message-body-content',
             '.ui-chat__message',
-            '[role="listitem"]'
+            '.message-body-content',
+            
+            // 通用选择器
+            '[role="listitem"][data-tid*="message"]',
+            '[role="listitem"][class*="message"]',
+            '[class*="chat-message"]',
+            '[class*="message-item"]',
+            
+            // 新版Teams可能的选择器
+            '[data-automation-id="chat-message"]',
+            '[data-testid*="message"]',
+            '.chat-message-container',
+            '.message-container'
         ];
 
         let messageElements = [];
+        let usedSelector = '';
         
         // 找到消息容器
         for (const selector of messageSelectors) {
             messageElements = document.querySelectorAll(selector);
+            console.log(`尝试选择器 "${selector}": 找到 ${messageElements.length} 个元素`);
+            
             if (messageElements.length > 0) {
-                console.log(`Found ${messageElements.length} messages with selector: ${selector}`);
+                console.log(`✅ 使用选择器找到消息: ${selector}`);
+                usedSelector = selector;
                 break;
             }
         }
 
+        // 如果仍然没有找到消息，尝试更通用的方法
         if (messageElements.length === 0) {
-            throw new Error('未找到聊天消息');
+            console.log('🔍 尝试通用搜索策略...');
+            
+            // 查找包含消息内容的div
+            const potentialMessages = document.querySelectorAll('div[id*="content"], div[class*="message"], div[data-tid*="message"]');
+            console.log(`通用搜索找到 ${potentialMessages.length} 个潜在消息元素`);
+            
+            // 过滤出真正的消息元素
+            messageElements = Array.from(potentialMessages).filter(element => {
+                const text = element.textContent?.trim();
+                const hasText = text && text.length > 0 && text.length < 5000;
+                const hasHeight = element.offsetHeight > 0;
+                const notHidden = !element.hidden && element.style.display !== 'none';
+                
+                return hasText && hasHeight && notHidden;
+            });
+            
+            console.log(`过滤后剩余 ${messageElements.length} 个有效消息元素`);
+            usedSelector = '通用搜索';
         }
 
+        if (messageElements.length === 0) {
+            // 提供详细的调试信息
+            const debugInfo = this.getDebugInfo();
+            const errorMsg = `未找到聊天消息。当前页面信息: URL=${window.location.href}, 标题=${document.title}, 可见元素统计=${JSON.stringify(debugInfo)}`;
+            console.error(errorMsg);
+            throw new Error(errorMsg);
+        }
+
+        console.log(`📊 开始提取 ${messageElements.length} 条消息 (使用选择器: ${usedSelector})`);
+        
         // 提取每条消息的信息
         messageElements.forEach((element, index) => {
             try {
                 const message = this.extractMessageData(element, index, currentUser);
                 if (message) {
                     messages.push(message);
+                    
+                    // 每处理50条消息输出一次进度
+                    if ((index + 1) % 50 === 0) {
+                        console.log(`📝 已处理 ${index + 1}/${messageElements.length} 条消息`);
+                    }
                 }
             } catch (error) {
-                console.warn(`Error extracting message ${index}:`, error);
+                console.warn(`⚠️ 处理第 ${index + 1} 条消息时出错:`, error);
             }
         });
 
+        console.log(`✅ 消息提取完成: 总计 ${messages.length} 条有效消息`);
         return messages;
     }
 
@@ -544,43 +818,75 @@ class TeamsChatReader {
     }
 
     extractSender(element) {
-        // 方法1：在消息元素内查找 data-tid="message-author-name"
-        let authorElement = element.querySelector('[data-tid="message-author-name"]');
-        if (authorElement && authorElement.textContent.trim()) {
-            return authorElement.textContent.trim();
-        }
-
-        // 方法2：在父容器中查找（发送者通常在外层）
-        const parentContainer = element.closest('.fui-Flex') || 
-                               element.closest('.fui-unstable-ChatItem') || 
-                               element.parentElement;
+        // 方法1：在消息元素内查找最新的发送者标识符
+        const authorSelectors = [
+            '[data-tid="message-author-name"]',
+            '[data-tid="chat-message-author"]',
+            '[data-automation-id="message-author"]',
+            '[data-testid*="author"]'
+        ];
         
-        if (parentContainer) {
-            authorElement = parentContainer.querySelector('[data-tid="message-author-name"]');
+        for (const selector of authorSelectors) {
+            let authorElement = element.querySelector(selector);
             if (authorElement && authorElement.textContent.trim()) {
                 return authorElement.textContent.trim();
             }
         }
 
-        // 方法3：查找所有可能的发送者选择器
+        // 方法2：在父容器中查找（发送者通常在外层）
+        const parentContainer = element.closest('.fui-Flex') || 
+                               element.closest('.fui-unstable-ChatItem') ||
+                               element.closest('.fui-ChatMessage') ||
+                               element.closest('[class*="message"]') ||
+                               element.parentElement;
+        
+        if (parentContainer) {
+            for (const selector of authorSelectors) {
+                const authorElement = parentContainer.querySelector(selector);
+                if (authorElement && authorElement.textContent.trim()) {
+                    return authorElement.textContent.trim();
+                }
+            }
+        }
+
+        // 方法3：查找所有可能的发送者选择器（扩展版本）
         const senderSelectors = [
-            '.fui-ChatMyMessage__author span',
+            // Fluent UI 选择器
+            '.fui-ChatMyMessage__author',
+            '.fui-ChatOthersMessage__author', 
+            '.fui-ChatMessage__author',
             '.fui-StyledText',
+            
+            // 新版UI选择器
+            '[class*="author-name"]',
+            '[class*="message-author"]',
+            '[class*="sender-name"]',
+            
+            // 通用选择器
             '[id^="author-"]',
             'span[dir="auto"]',
             '.ui-chat__message__author',
-            '.message-author'
+            '.message-author',
+            '.chat-author',
+            
+            // 文本特征选择器
+            'span[role="text"]',
+            'div[role="text"]'
         ];
 
         for (const selector of senderSelectors) {
             const candidates = element.querySelectorAll(selector);
             for (const candidate of candidates) {
                 const text = candidate.textContent.trim();
-                // 验证：发送者名字应该较短且只包含字母、中文、空格
+                // 验证：发送者名字应该较短且只包含合理字符
                 if (text && 
-                    text.length > 2 && 
-                    text.length < 50 && 
-                    text.match(/^[A-Za-z\u4e00-\u9fa5\s]+$/)) {
+                    text.length > 1 && 
+                    text.length < 100 && 
+                    text.match(/^[A-Za-z\u4e00-\u9fa5\s\.\-_\(\)0-9]+$/) &&
+                    !text.includes('http') && 
+                    !text.includes('ago') &&
+                    !text.includes('分钟') &&
+                    !text.includes('小时')) {
                     return text;
                 }
             }
@@ -597,49 +903,95 @@ class TeamsChatReader {
             }
         }
 
+        // 方法5：尝试从aria-label或title属性中提取
+        const ariaLabel = element.getAttribute('aria-label');
+        if (ariaLabel) {
+            const senderMatch = ariaLabel.match(/(?:from|by|来自|发送者|作者)\s*:?\s*([^,]+)/i);
+            if (senderMatch) {
+                return senderMatch[1].trim();
+            }
+        }
+
+        console.log('⚠️ 未能提取发送者信息，元素:', element.outerHTML.substring(0, 200));
         return '未知发送者';
     }
 
     extractContent(element) {
-        // 方法1：从 id="content-*" 的div中提取内容（最准确的方法）
-        const contentElement = element.querySelector('[id^="content-"]');
-        if (contentElement) {
-            // 首先尝试获取所有p标签的文本内容
-            const paragraphs = contentElement.querySelectorAll('p');
-            if (paragraphs.length > 0) {
-                const content = Array.from(paragraphs).map(p => p.textContent.trim()).join('\n');
-                if (content) {
-                    return content;
-                }
-            }
-            
-            // 如果p标签为空，尝试获取整个content元素的文本
-            const directContent = contentElement.textContent.trim();
-            if (directContent) {
-                return directContent;
-            }
-            
-           
-        }
-
-        // 方法2：尝试其他可能的内容选择器
+        // 方法1：从最新的Teams UI中提取内容
         const contentSelectors = [
+            // 最新Teams选择器
+            '[id^="content-"]',
             '[data-tid="message-body-content"]',
+            '[data-tid="chat-message-content"]',
+            '[data-automation-id="message-content"]',
+            
+            // Fluent UI组件选择器
+            '.fui-ChatMessage__content',
+            '.fui-ChatMyMessage__content',
+            '.fui-ChatOthersMessage__content',
+            
+            // 经典选择器
             '.ui-chat__message__content',
-            '.message-content',
             '.ui-chat__messagecontent__text',
-            'p'
+            '.message-content',
+            '.message-body',
+            '.chat-message-text',
+            
+            // 通用选择器
+            '[class*="message-content"]',
+            '[class*="content"]'
         ];
-
+        
         for (const selector of contentSelectors) {
             const contentElement = element.querySelector(selector);
             if (contentElement) {
-                const text = contentElement.textContent.trim();
-                if (text) {
-                    return this.cleanMessageContent(text);
+                // 首先尝试获取所有p标签的文本内容
+                const paragraphs = contentElement.querySelectorAll('p');
+                if (paragraphs.length > 0) {
+                    const content = Array.from(paragraphs).map(p => p.textContent.trim()).join('\n');
+                    if (content) {
+                        return this.cleanMessageContent(content);
+                    }
                 }
                 
+                // 如果p标签为空，尝试获取整个content元素的文本
+                const directContent = contentElement.textContent.trim();
+                if (directContent) {
+                    return this.cleanMessageContent(directContent);
+                }
                 
+                // 尝试innerHTML中是否有可读内容
+                const innerHTML = contentElement.innerHTML;
+                if (innerHTML && !innerHTML.includes('<') && innerHTML.trim()) {
+                    return this.cleanMessageContent(innerHTML.trim());
+                }
+            }
+        }
+
+        // 方法2：如果专用选择器失败，尝试查找所有文本节点
+        const allTextElements = element.querySelectorAll('p, span, div');
+        const textContents = [];
+        
+        for (const textElement of allTextElements) {
+            const text = textElement.textContent?.trim();
+            if (text && 
+                text.length > 0 && 
+                text.length < 2000 && 
+                !text.includes('data-tid') &&
+                !text.includes('undefined') &&
+                !text.match(/^\d{1,2}:\d{2}/) && // 不是时间格式
+                !text.match(/^\d+分钟前/) &&
+                !textContents.includes(text)) {
+                
+                textContents.push(text);
+            }
+        }
+        
+        if (textContents.length > 0) {
+            // 选择最长的文本作为消息内容
+            const longestText = textContents.reduce((a, b) => a.length > b.length ? a : b);
+            if (longestText.length > 5) { // 至少要有一定长度
+                return this.cleanMessageContent(longestText);
             }
         }
 
@@ -649,12 +1001,12 @@ class TeamsChatReader {
             const fullText = headingElement.textContent.trim();
             // 移除 " by 发送者姓名" 部分，只保留消息内容
             const content = fullText.replace(/\s+by\s+.+$/, '').trim();
-            if (content) {
-                return content;
+            if (content && content.length > 2) {
+                return this.cleanMessageContent(content);
             }
         }
 
-        // 方法4：如果所有方法都失败，检查是否是特殊消息类型
+        // 方法4：检查是否是特殊消息类型
         const messageType = this.extractMessageType(element);
         if (messageType === 'image') {
             return '[图片]';
@@ -662,8 +1014,26 @@ class TeamsChatReader {
             return '[文件]';
         } else if (messageType === 'call') {
             return '[通话]';
+        } else if (messageType === 'meeting') {
+            return '[会议]';
         }
 
+        // 方法5：最后尝试直接从element获取文本
+        const elementText = element.textContent?.trim();
+        if (elementText && elementText.length > 2 && elementText.length < 3000) {
+            // 清理掉可能的UI文本
+            const cleanedText = elementText
+                .replace(/\s*\d{1,2}:\d{2}\s*(AM|PM)?\s*/g, '') // 移除时间
+                .replace(/\s*\d+分钟前\s*/g, '') // 移除"XX分钟前"
+                .replace(/\s*刚刚\s*/g, '') // 移除"刚刚"
+                .trim();
+                
+            if (cleanedText.length > 5) {
+                return this.cleanMessageContent(cleanedText);
+            }
+        }
+
+        console.log('⚠️ 未能提取消息内容，元素:', element.outerHTML.substring(0, 300));
         return '';
     }
 
@@ -771,14 +1141,26 @@ class TeamsChatReader {
 
     getDebugInfo() {
         const selectors = {
+            // 更新的消息选择器列表
             messageSelectors: [
                 '[data-tid="chat-pane-message"]',
+                '[data-tid="message-pane-content"]',
+                '[data-tid="chat-message-item"]',
+                '.fui-ChatMessage',
+                '.fui-ChatMyMessage',
+                '.fui-ChatOthersMessage',
+                '.fui-unstable-ChatItem',
                 '.ui-chat__item',
-                '.message-body-content',
                 '.ui-chat__message',
-                '[role="listitem"]',
-                '.fui-Message',
-                '[data-automation-id="chat-message"]'
+                '.message-body-content',
+                '[role="listitem"][data-tid*="message"]',
+                '[role="listitem"][class*="message"]',
+                '[class*="chat-message"]',
+                '[class*="message-item"]',
+                '[data-automation-id="chat-message"]',
+                '[data-testid*="message"]',
+                '.chat-message-container',
+                '.message-container'
             ],
             titleSelectors: [
                 '[data-tid="chat-header-title"]',
@@ -874,6 +1256,419 @@ class TeamsChatReader {
         }
         
         return samples;
+    }
+
+    // 🤖 自动点击并扫描功能
+    async autoClickAndScan(options = {}) {
+        console.log('🤖 开始自动点击并扫描流程...');
+        
+        try {
+            // 第一步：尝试展开聊天历史记录
+            await this.expandChatHistory();
+            
+            // 第二步：滚动加载更多消息
+            if (options.loadMoreMessages !== false) {
+                await this.scrollToLoadMoreMessages();
+            }
+            
+            // 第三步：点击可能隐藏的消息展开按钮
+            await this.expandHiddenMessages();
+            
+            // 第四步：等待内容稳定
+            await this.waitForContentStable();
+            
+            // 第五步：进行正常扫描
+            return await this.scanChatMessages();
+            
+        } catch (error) {
+            console.error('❌ 自动点击扫描失败:', error);
+            throw error;
+        }
+    }
+
+    // 展开聊天历史记录
+    async expandChatHistory() {
+        console.log('🔍 寻找聊天历史展开按钮...');
+        
+        const expandButtons = [
+            'button[title*="历史"]',
+            'button[title*="History"]',
+            'button[title*="展开"]',
+            'button[title*="Expand"]',
+            'button[title*="查看更多"]',
+            'button[title*="Show more"]',
+            '.expand-button',
+            '[aria-label*="展开"]',
+            '[aria-label*="expand"]',
+            '[data-tid*="expand"]',
+            '[data-tid*="history"]'
+        ];
+
+        for (const selector of expandButtons) {
+            const button = document.querySelector(selector);
+            if (button && !button.disabled && button.offsetWidth > 0) {
+                console.log(`✅ 找到展开按钮: ${selector}`);
+                await this.simulateClick(button);
+                await this.delay(1500); // 等待加载
+                return true;
+            }
+        }
+        
+        console.log('ℹ️ 未找到聊天历史展开按钮');
+        return false;
+    }
+
+    // 滚动加载更多消息
+    async scrollToLoadMoreMessages(options = {}) {
+        console.log('📜 开始滚动加载更多消息...');
+        
+        const chatContainer = this.findChatContainer();
+        if (!chatContainer) {
+            console.log('⚠️ 未找到聊天容器');
+            return false;
+        }
+
+        const initialMessageCount = this.getMessageCount();
+        console.log(`📊 初始消息数量: ${initialMessageCount}`);
+        
+        let attempts = 0;
+        const maxAttempts = options.maxScrollAttempts || 5;
+        let lastMessageCount = initialMessageCount;
+        
+        while (attempts < maxAttempts) {
+            attempts++;
+            console.log(`📜 滚动尝试 ${attempts}/${maxAttempts}`);
+            
+            // 滚动到顶部
+            chatContainer.scrollTop = 0;
+            await this.delay(1000);
+            
+            // 检查是否有加载指示器
+            const loadingIndicator = document.querySelector('[data-tid="chat-loading"], .loading, .spinner, [class*="loading"]');
+            if (loadingIndicator) {
+                console.log('⏳ 检测到加载指示器，等待加载完成...');
+                await this.waitForElementToDisappear(loadingIndicator);
+            }
+            
+            // 检查消息数量是否增加
+            const currentMessageCount = this.getMessageCount();
+            console.log(`📊 当前消息数量: ${currentMessageCount}`);
+            
+            if (currentMessageCount > lastMessageCount) {
+                console.log(`✅ 加载了 ${currentMessageCount - lastMessageCount} 条新消息`);
+                lastMessageCount = currentMessageCount;
+                await this.delay(500); // 等待渲染完成
+            } else {
+                console.log('ℹ️ 没有加载到新消息，可能已到顶部');
+                break;
+            }
+        }
+        
+        console.log(`📜 滚动完成，总消息数量: ${lastMessageCount}`);
+        return {
+            initialCount: initialMessageCount,
+            finalCount: lastMessageCount,
+            loaded: lastMessageCount - initialMessageCount
+        };
+    }
+
+    // 展开隐藏的消息
+    async expandHiddenMessages() {
+        console.log('🔍 寻找隐藏消息的展开按钮...');
+        
+        const expandSelectors = [
+            'button[title*="展开"]',
+            'button[title*="Show more"]',
+            'button[title*="查看更多"]',
+            'button[aria-label*="展开"]',
+            'button[aria-label*="expand"]',
+            '.expand-message',
+            '.show-more',
+            '[data-tid*="expand"]',
+            '[data-tid*="show-more"]'
+        ];
+
+        let expandedCount = 0;
+        
+        for (const selector of expandSelectors) {
+            const buttons = document.querySelectorAll(selector);
+            for (const button of buttons) {
+                if (button && !button.disabled && button.offsetWidth > 0) {
+                    console.log(`✅ 展开隐藏消息: ${selector}`);
+                    await this.simulateClick(button);
+                    await this.delay(300);
+                    expandedCount++;
+                }
+            }
+        }
+        
+        if (expandedCount > 0) {
+            console.log(`✅ 展开了 ${expandedCount} 个隐藏消息`);
+            await this.delay(1000); // 等待内容加载
+        } else {
+            console.log('ℹ️ 未找到隐藏消息');
+        }
+        
+        return expandedCount;
+    }
+
+    // 模拟点击
+    async simulateClick(element) {
+        if (!element) return false;
+        
+        console.log(`🖱️ 模拟点击元素:`, element);
+        
+        // 滚动到元素可见
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        await this.delay(200);
+        
+        // 创建并触发点击事件
+        const clickEvent = new MouseEvent('click', {
+            view: window,
+            bubbles: true,
+            cancelable: true,
+            clientX: element.getBoundingClientRect().left + element.offsetWidth / 2,
+            clientY: element.getBoundingClientRect().top + element.offsetHeight / 2
+        });
+        
+        element.dispatchEvent(clickEvent);
+        
+        // 也尝试直接调用click方法
+        if (typeof element.click === 'function') {
+            element.click();
+        }
+        
+        return true;
+    }
+
+    // 等待内容稳定
+    async waitForContentStable(timeout = 3000) {
+        console.log('⏳ 等待页面内容稳定...');
+        
+        return new Promise((resolve) => {
+            let lastCount = this.getMessageCount();
+            let stableCount = 0;
+            const requiredStableChecks = 3;
+            
+            const checkStability = () => {
+                const currentCount = this.getMessageCount();
+                
+                if (currentCount === lastCount) {
+                    stableCount++;
+                    if (stableCount >= requiredStableChecks) {
+                        console.log('✅ 页面内容已稳定');
+                        resolve(true);
+                        return;
+                    }
+                } else {
+                    stableCount = 0;
+                    lastCount = currentCount;
+                }
+                
+                setTimeout(checkStability, 500);
+            };
+            
+            setTimeout(() => {
+                console.log('⏰ 等待超时，继续执行');
+                resolve(false);
+            }, timeout);
+            
+            checkStability();
+        });
+    }
+
+    // 辅助方法
+    findChatContainer() {
+        const selectors = [
+            '[data-tid="chat-pane-message"]',
+            '.ui-chat__messagelist',
+            '[role="log"]',
+            '.thread-body',
+            '.ui-chat__item'
+        ];
+        
+        for (const selector of selectors) {
+            const element = document.querySelector(selector);
+            if (element) {
+                // 找到包含这个元素的可滚动父容器
+                let parent = element.parentElement;
+                while (parent && parent !== document.body) {
+                    const style = window.getComputedStyle(parent);
+                    if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+                        return parent;
+                    }
+                    parent = parent.parentElement;
+                }
+                return element.parentElement;
+            }
+        }
+        
+        return null;
+    }
+
+    getMessageCount() {
+        const messageSelectors = [
+            '[data-tid="chat-pane-message"]',
+            '.ui-chat__item',
+            '.message-body',
+            '.fui-Message'
+        ];
+        
+        for (const selector of messageSelectors) {
+            const elements = document.querySelectorAll(selector);
+            if (elements.length > 0) {
+                return elements.length;
+            }
+        }
+        
+        return 0;
+    }
+
+    async waitForElementToDisappear(element, timeout = 5000) {
+        return new Promise((resolve) => {
+            const startTime = Date.now();
+            
+            const checkDisappear = () => {
+                if (!element.offsetParent || element.style.display === 'none') {
+                    resolve(true);
+                    return;
+                }
+                
+                if (Date.now() - startTime > timeout) {
+                    resolve(false);
+                    return;
+                }
+                
+                setTimeout(checkDisappear, 100);
+            };
+            
+            checkDisappear();
+        });
+    }
+
+    delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    extractParticipants(messages, currentUser) {
+        const participantsMap = new Map();
+        
+        messages.forEach((message, index) => {
+            if (message.sender && message.sender.trim()) {
+                const senderName = message.sender.trim();
+                
+                if (!participantsMap.has(senderName)) {
+                    participantsMap.set(senderName, {
+                        name: senderName,
+                        messageCount: 0,
+                        firstMessageIndex: index,
+                        isCurrentUser: message.isCurrentUser,
+                        messageTypes: new Set()
+                    });
+                }
+                
+                const participant = participantsMap.get(senderName);
+                participant.messageCount++;
+                if (message.messageType) {
+                    participant.messageTypes.add(message.messageType);
+                }
+            }
+        });
+        
+        // 转换为数组并排序
+        const participants = Array.from(participantsMap.values()).map(p => ({
+            ...p,
+            messageTypes: Array.from(p.messageTypes)
+        }));
+        
+        // 按消息数量降序排序，当前用户排在最前面
+        participants.sort((a, b) => {
+            if (a.isCurrentUser !== b.isCurrentUser) {
+                return a.isCurrentUser ? -1 : 1;
+            }
+            return b.messageCount - a.messageCount;
+        });
+        
+        console.log('👥 参与者详细信息:');
+        participants.forEach(p => {
+            console.log(`  - ${p.name}: ${p.messageCount}条消息 ${p.isCurrentUser ? '(当前用户)' : ''}`);
+        });
+        
+        return participants;
+    }
+
+    // 新增：查找聊天框中的引用消息
+    findQuotedMessageInChat() {
+        console.log('🔍 开始查找引用消息...');
+        console.log('🔍 当前页面URL:', window.location.href);
+        console.log('🔍 页面标题:', document.title);
+        
+        // 精简的聊天框选择器（保留最有效的）
+        const chatBoxSelectors = [
+            'div[data-tid="ckeditor"]',
+            '.fui-Primitive[contenteditable="true"]',
+            'div[role="textbox"][contenteditable="true"]'
+        ];
+        
+        let chatBox = null;
+        for (const selector of chatBoxSelectors) {
+            chatBox = document.querySelector(selector);
+            if (chatBox) {
+                console.log('✅ 找到聊天框，使用选择器:', selector);
+                break;
+            }
+        }
+        
+        if (!chatBox) {
+            console.log('❌ 尝试过的聊天框选择器:', chatBoxSelectors);
+            throw new Error('未找到聊天框，可能页面结构发生了变化');
+        }
+        
+        console.log('✅ 找到聊天框:', chatBox);
+        
+        // 精简的引用卡片选择器（保留最有效的）
+        const cardSelectors = [
+            'card[contenteditable="false"]',
+            'card',
+            '[itemscope="QuotedReplyCard"]',
+            '[data-itemprops]'
+        ];
+        
+        let card = null;
+        for (const selector of cardSelectors) {
+            card = chatBox.querySelector(selector);
+            if (card) {
+                console.log('✅ 找到引用卡片，使用选择器:', selector);
+                break;
+            }
+        }
+        
+        if (!card) {
+            console.log('❌ 尝试过的引用卡片选择器:', cardSelectors);
+            throw new Error('聊天框中未找到引用消息卡片');
+        }
+        
+        console.log('✅ 找到引用卡片:', card);
+        
+        // 解析 data-itemprops
+        const itemPropsStr = card.getAttribute('data-itemprops');
+        if (!itemPropsStr) {
+            throw new Error('引用卡片缺少data-itemprops属性');
+        }
+        
+        console.log('📄 data-itemprops原始数据:', itemPropsStr);
+        
+        let info = {};
+        try {
+            info = JSON.parse(itemPropsStr);
+            console.log('✅ 成功解析引用消息信息:', info);
+        } catch (e) {
+            console.error('❌ 解析data-itemprops失败:', e);
+            console.error('❌ 原始数据:', itemPropsStr);
+            throw new Error('引用消息信息解析失败: ' + e.message);
+        }
+        
+        return info;
     }
 }
 

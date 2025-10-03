@@ -30,6 +30,6 @@
     "*://teams.microsoft.com/*",
     "*://*.teams.microsoft.com/*",
     "https://api.openai.com/*",
-    "https://*.openai.azure.com/*"
+  "https://*.openai.azure.com/*"
   ]
 }
