@@ -16,19 +16,26 @@
     {
       "matches": [
         "*://teams.microsoft.com/*",
-        "*://*.teams.microsoft.com/*"
+        "*://*.teams.microsoft.com/*",
+        "*://teams.live.com/*",
+        "*://*.teams.live.com/*"
       ],
-      "js": ["content-scripts/content.js"],
+      "js": [
+        "content-scripts/content.js"
+      ],
       "run_at": "document_end"
     }
   ],
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "host_permissions": [
     "*://teams.microsoft.com/*",
     "*://*.teams.microsoft.com/*",
+    "*://teams.live.com/*",
+    "*://*.teams.live.com/*",
     "https://api.openai.com/*",
     "https://*.openai.azure.com/*"
   ]

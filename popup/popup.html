@@ -57,6 +57,341 @@
             cursor: not-allowed;
         }
         
+        .professional-mode {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            background-color: #f8f9fa;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+            font-size: 13px;
+        }
+        
+        .professional-mode input[type="checkbox"] {
+            margin-right: 8px;
+            transform: scale(1.2);
+        }
+        
+        .professional-mode label {
+            flex: 1;
+            cursor: pointer;
+            color: #495057;
+        }
+        
+        .professional-mode .pro-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-left: 6px;
+            font-weight: bold;
+        }
+        
+        /* 引用消息信息显示样式 */
+        .quoted-message-info {
+            margin: 15px 0;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        .quoted-message-info h3 {
+            margin: 0 0 12px 0;
+            color: #495057;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .quoted-message-content {
+            margin-bottom: 12px;
+        }
+        
+        .info-item {
+            display: flex;
+            margin-bottom: 8px;
+            align-items: flex-start;
+        }
+        
+        .info-item .label {
+            font-weight: 500;
+            color: #6c757d;
+            min-width: 60px;
+            margin-right: 8px;
+        }
+        
+        .info-item .value {
+            flex: 1;
+            color: #495057;
+            word-break: break-word;
+        }
+        
+        .generate-reply-intent-btn {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            margin-top: 12px;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        
+        .generate-reply-intent-btn:hover {
+            background-color: #218838;
+        }
+        
+        .generate-reply-intent-btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        /* 引用消息操作按钮区域样式 */
+        .quoted-message-actions {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .scan-all-chat-btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        
+        .scan-all-chat-btn:hover {
+            background-color: #0056b3;
+        }
+        
+        .scan-all-chat-btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        /* 扫描聊天记录结果样式 */
+        .scan-chat-results {
+            margin: 15px 0;
+            padding: 15px;
+            background-color: #f0f8ff;
+            border: 1px solid #b3d4fc;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        /* 智能过滤按钮样式 */
+        .filter-messages-btn {
+            width: 100%;
+            background-color: #9c27b0;
+            border: none;
+            color: white;
+            padding: 10px 16px;
+            text-align: center;
+            font-size: 13px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 12px;
+        }
+        
+        .filter-messages-btn:hover:not(:disabled) {
+            background-color: #7b1fa2;
+        }
+        
+        .filter-messages-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        /* 智能过滤结果区域样式 */
+        .filtered-messages-results {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f3e5f5;
+            border-radius: 8px;
+            border: 2px solid #9c27b0;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        .filtered-messages-results h3 {
+            margin: 0 0 15px 0;
+            color: #9c27b0;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .filter-summary {
+            background-color: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border-left: 4px solid #9c27b0;
+        }
+        
+        .filtered-actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .contextual-reply-btn {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background-color 0.3s;
+            background-color: #4caf50;
+            color: white;
+        }
+        
+        .contextual-reply-btn:hover:not(:disabled) {
+            background-color: #43a047;
+        }
+        
+        .contextual-reply-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        .filtered-message-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .filtered-messages-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .filtered-message-item {
+            background-color: white;
+            border-radius: 6px;
+            padding: 12px;
+            border-left: 4px solid #9c27b0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .filtered-message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        
+        .filtered-message-sender {
+            font-weight: bold;
+            color: #9c27b0;
+            font-size: 14px;
+        }
+        
+        .filtered-message-relevance {
+            background-color: #9c27b0;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        
+        .filtered-message-content {
+            color: #333;
+            font-size: 13px;
+            line-height: 1.4;
+            margin-bottom: 8px;
+        }
+        
+        .filtered-message-meta {
+            font-size: 11px;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .filtered-message-reasons {
+            font-size: 10px;
+            color: #7b1fa2;
+            background-color: #f3e5f5;
+            padding: 4px 8px;
+            border-radius: 12px;
+            margin-top: 4px;
+            font-style: italic;
+        }
+        
+        .scan-chat-results h3 {
+            margin: 0 0 12px 0;
+            color: #1e3a8a;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .scan-summary {
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: white;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        
+        .message-list-container h4 {
+            margin: 12px 0 8px 0;
+            color: #1e3a8a;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .messages-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: white;
+        }
+        
+        .message-item {
+            padding: 8px 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 12px;
+        }
+        
+        .message-item:last-child {
+            border-bottom: none;
+        }
+        
+        .message-sender {
+            font-weight: 500;
+            color: #1e3a8a;
+            margin-bottom: 2px;
+        }
+        
+        .message-content {
+            color: #495057;
+            margin-bottom: 2px;
+        }
+        
+        .message-timestamp {
+            color: #6c757d;
+            font-size: 11px;
+        }
+        
         .status {
             margin-top: 15px;
             padding: 10px;
@@ -103,6 +438,131 @@
         .current-user-info span {
             color: #2196f3;
             font-weight: bold;
+        }
+        
+        .participants-info {
+            font-size: 12px;
+            color: #666;
+            font-weight: normal;
+            padding: 4px 8px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        
+        .participants-info strong {
+            color: #333;
+        }
+        
+        .participant-item {
+            display: inline-block;
+            margin: 2px 4px 2px 0;
+            padding: 2px 6px;
+            background-color: #e3f2fd;
+            border-radius: 12px;
+            font-size: 10px;
+            color: #1976d2;
+        }
+        
+        .participant-item.current-user {
+            background-color: #e8f5e8;
+            color: #2e7d32;
+            font-weight: bold;
+        }
+        
+        /* ABC心理分析样式 */
+        .abc-analysis {
+            background: #f8f9ff;
+            border: 2px solid #6366f1;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        
+        .abc-analysis h3 {
+            color: #6366f1;
+            margin: 0 0 8px 0;
+            font-size: 16px;
+        }
+        
+        .abc-prompt {
+            color: #6b7280;
+            font-size: 13px;
+            margin-bottom: 15px;
+            line-height: 1.4;
+        }
+        
+        .abc-content {
+            margin: 15px 0;
+        }
+        
+        .abc-section {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid #e5e7eb;
+        }
+        
+        .abc-section h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .abc-label-a {
+            background: #ef4444;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .abc-label-b {
+            background: #f59e0b;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .abc-label-c {
+            background: #10b981;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .abc-section-content {
+            font-size: 13px;
+            line-height: 1.4;
+            color: #374151;
+        }
+        
+        .abc-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .abc-actions button {
+            flex: 1;
+        }
+        
+        .generate-intent-btn.secondary {
+            background-color: #6b7280;
+        }
+        
+        .generate-intent-btn.secondary:hover {
+            background-color: #4b5563;
         }
         
         .export-options {
@@ -436,11 +896,100 @@
     </div>
     
     <div class="controls">
+        <div class="professional-mode">
+            <input type="checkbox" id="professionalModeCheckbox">
+            <label for="professionalModeCheckbox">启用ABC心理分析模式</label>
+            <span class="pro-badge">专业</span>
+        </div>
         <button id="testApiBtn">测试API连接</button>
-        <button id="scanChatBtn" style="display: none;">Scan Current Chat</button>
-        <button id="exportBtn" disabled style="display: none;">Export Chat Data</button>
-        <button id="generateReplyBtn" disabled>分析意图并生成回复</button>
+        <button id="findQuoteBtn">查找引用消息</button>
+        <button id="scanChatBtn" style="display: none;">🤖 Smart Scan Chat</button>
+    <button id="exportBtn" disabled style="display: none;">Export Chat Data</button>
+    <!-- <button id="saveJsonBtn">保存扫描数据为 JSON</button> -->
+        <button id="generateReplyBtn" disabled>🤖 智能分析并生成回复</button>
+        
         <button id="debugBtn" style="display: none;">Debug Info</button>
+    </div>
+    
+    <!-- 引用消息信息显示区域 -->
+    <div id="quotedMessageInfo" class="quoted-message-info" style="display: none;">
+        <h3>引用消息信息</h3>
+        <div class="quoted-message-content">
+            <div class="info-item">
+                <span class="label">发送人:</span>
+                <span class="value" id="quotedSender">-</span>
+            </div>
+            <div class="info-item">
+                <span class="label">内容:</span>
+                <span class="value" id="quotedContent">-</span>
+            </div>
+            <div class="info-item">
+                <span class="label">时间戳:</span>
+                <span class="value" id="quotedTimestamp">-</span>
+            </div>
+            <div class="info-item">
+                <span class="label">消息ID:</span>
+                <span class="value" id="quotedMessageId">-</span>
+            </div>
+        </div>
+        <div class="quoted-message-actions">
+            <button id="scanAllChatBtn" class="scan-all-chat-btn" style="display: none;">📊 扫描所有聊天记录</button>
+            <button id="generateReplyIntentBtn" class="generate-reply-intent-btn" style="display: none;">🤖 基于引用消息生成回复意图</button>
+        </div>
+    </div>
+    
+    <!-- 扫描聊天记录结果显示区域 -->
+    <div id="scanAllChatResults" class="scan-chat-results" style="display: none;">
+        <h3>扫描聊天记录结果</h3>
+        <div class="scan-summary">
+            <div class="info-item">
+                <span class="label">总消息数:</span>
+                <span class="value" id="totalMessages">-</span>
+            </div>
+            <div class="info-item">
+                <span class="label">参与人数:</span>
+                <span class="value" id="totalParticipants">-</span>
+            </div>
+            <div class="info-item">
+                <span class="label">扫描时间:</span>
+                <span class="value" id="scanTime">-</span>
+            </div>
+        </div>
+        <div class="message-list-container">
+            <h4>消息列表 (最新10条)</h4>
+            <div id="messagesList" class="messages-list">
+                <!-- 消息列表将在这里显示 -->
+            </div>
+            <button id="filterMessagesBtn" class="filter-messages-btn" style="display: none;">🎯 智能过滤相关消息</button>
+        </div>
+    </div>
+    
+    <!-- 智能过滤结果显示区域 -->
+    <div id="filteredMessagesResults" class="filtered-messages-results" style="display: none;">
+        <h3>🎯 智能过滤结果</h3>
+        <div class="filter-summary">
+            <div class="info-item">
+                <span class="label">相关消息数:</span>
+                <span class="value" id="filteredCount">-</span>
+            </div>
+            <div class="info-item">
+                <span class="label">过滤策略:</span>
+                <span class="value" id="filterStrategy">基于引用消息的多维度相关性分析</span>
+            </div>
+            <div class="info-item">
+                <span class="label">时间范围:</span>
+                <span class="value" id="timeRange">-</span>
+            </div>
+        </div>
+        <div class="filtered-actions">
+            <button id="generateContextualReplyBtn" class="contextual-reply-btn">🧠 基于完整上下文分析意图并生成回复</button>
+        </div>
+        <div class="filtered-message-list">
+            <h4>相关消息 (按相关性排序)</h4>
+            <div id="filteredMessagesList" class="filtered-messages-list">
+                <!-- 过滤后的消息列表将在这里显示 -->
+            </div>
+        </div>
     </div>
     
     <div class="export-options" style="display: none;">
@@ -456,6 +1005,37 @@
         Found: <span id="messageCount">0</span> messages
         <div id="currentUserInfo" class="current-user-info" style="display: none;">
             当前用户: <span id="currentUserName"></span>
+        </div>
+        <div id="participantsInfo" class="participants-info" style="display: none; margin-top: 8px;">
+            <strong>参与者 (<span id="participantCount">0</span>):</strong>
+            <div id="participantsList" style="margin-top: 4px; font-size: 11px; color: #555;"></div>
+        </div>
+    </div>
+    
+    <div id="abcAnalysis" class="abc-analysis" style="display: none;">
+        <h3>🧠 ABC心理分析</h3>
+        <p class="abc-prompt">基于ABC心理模型深度分析对话的情绪动态，提供更精准的沟通建议</p>
+        
+        <div class="abc-content">
+            <div class="abc-section">
+                <h4><span class="abc-label-a">A</span> 激发事件</h4>
+                <div id="abcEventsContent" class="abc-section-content">分析中...</div>
+            </div>
+            
+            <div class="abc-section">
+                <h4><span class="abc-label-b">B</span> 信念认知</h4>
+                <div id="abcBeliefsContent" class="abc-section-content">分析中...</div>
+            </div>
+            
+            <div class="abc-section">
+                <h4><span class="abc-label-c">C</span> 情绪反应</h4>
+                <div id="abcConsequencesContent" class="abc-section-content">分析中...</div>
+            </div>
+        </div>
+        
+        <div class="abc-actions">
+            <button id="applyAbcInsightsBtn" class="generate-intent-btn" disabled>应用ABC洞察生成回复</button>
+            <button id="continueWithoutAbcBtn" class="generate-intent-btn secondary">跳过心理分析</button>
         </div>
     </div>
     
