@@ -7,7 +7,14 @@ class TeamsChatReader {
     init() {
         // 监听来自popup的消息
         chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-            console.log('Content script received message:', request);
+            console.log('📨 [Content Script] 收到消息:', request);
+            
+            // 🔍 诊断：添加 ping 响应
+            if (request.action === 'ping') {
+                console.log('🏓 [Content Script] 响应 ping');
+                sendResponse({ success: true, message: 'Content script is alive!' });
+                return true;
+            }
             
             if (request.action === 'scanChat') {
                 this.scanChatMessages()
@@ -73,9 +80,12 @@ class TeamsChatReader {
             }
         });
 
-        console.log('Teams Chat Reader content script loaded');
-        console.log('Current URL:', window.location.href);
-        console.log('Page title:', document.title);
+        console.log('✅ ========================================');
+        console.log('✅ Teams Chat Reader content script 已加载');
+        console.log('✅ 当前 URL:', window.location.href);
+        console.log('✅ 页面标题:', document.title);
+        console.log('✅ 时间戳:', new Date().toISOString());
+        console.log('✅ ========================================');
     }
 
     async scanChatMessages() {

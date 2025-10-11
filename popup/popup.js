@@ -276,7 +276,10 @@ class TeamsExtensionPopup {
         try {
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
             
-            if (!tab.url.includes('teams.microsoft.com')) {
+            // 检查是否为 Teams 页面（支持两个域名）
+            const isTeamsPage = tab.url.includes('teams.microsoft.com') || tab.url.includes('teams.live.com');
+            
+            if (!isTeamsPage) {
                 this.showStatus('请在Microsoft Teams页面中使用此扩展', 'error');
                 document.getElementById('generateReplyBtn').disabled = true;
                 return;
@@ -1060,16 +1063,12 @@ ${chatText}
        
         return `你是一个专业的聊天回复助手${isProfessionalMode ? '，具备心理学洞察能力' : ''}。请分析以下Teams聊天记录，站在我的角度识别最优回复意图。
 
-用户角色设定：
-- 我是: Yan Yan
-- 我的沟通风格：${roleContext.style}${abcInsights}
-
 聊天记录分析：
 ${chatText}
 
 ${analysisRequirements}
 
-请返回3-4个我的回复意图选项，JSON格式：
+我的沟通风格：${roleContext.style}${abcInsights}，返回3-4个我的回复意图选项，JSON格式：
 ${jsonStructure}
 
 ${principleText}`;
